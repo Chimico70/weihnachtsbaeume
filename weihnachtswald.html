@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Unser Weihnachtswald</title>
+<meta name="description" content="Weihnachtsbäume einer 6. Klasse, gezeichnet mit Object Draw.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23b01e2e'/%3E%3Cpath d='M8 1l5 11H3z' fill='%23fff'/%3E%3Cpath d='M7 12h2v3H7z' fill='%23ffd45c'/%3E%3C/svg%3E">
+<style>
+:root{color-scheme:light;--rot:#b01e2e;--tief:#74101f;--schnee:#f4f8fb;--tinte:#2a0a10;--gold:#ffd45c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--schnee);color:var(--tinte);font:17px/1.5 "Trebuchet MS","Segoe UI",Verdana,sans-serif;overflow-x:clip}
+header{background:var(--rot);color:#fff;padding:clamp(24px,4vw,52px) max(5vw,16px) 0}
+h1{font-size:clamp(34px,6vw,60px);line-height:1.05;margin:0 0 .25em;text-wrap:balance}
+header p{margin:0;max-width:36em;font-size:clamp(17px,2vw,20px)}
+.wald{position:relative;width:100%;background-size:100% 100%;background-color:var(--rot);overflow:hidden}
+.baum{position:absolute;padding:0;border:0;background:none;cursor:zoom-in;transform-origin:50% 100%;transition:transform .2s}
+.baum img{display:block;width:100%;height:100%}
+.baum:disabled{cursor:default}
+.baum:enabled:hover,.baum:focus-visible{transform:scale(1.07);z-index:2}
+:focus-visible{outline:3px solid #14508c;outline-offset:3px}
+footer{padding:28px max(5vw,16px) 40px}
+footer p{margin:0 0 .5em;max-width:44em}
+.knopf{font:inherit;font-weight:bold;min-height:44px;padding:8px 18px;border:0;border-radius:6px;background:var(--rot);color:#fff;cursor:pointer}
+.knopf:hover{background:var(--tief)}
+.knopf.hell{background:#dbe6ee;color:var(--tinte)}
+.knopf:disabled{opacity:.45;cursor:default}
+dialog{border:0;border-radius:10px;padding:16px;background:#fff;width:min(92vw,820px);height:min(92vh,1000px);height:min(92dvh,1000px)}
+dialog[open]{display:flex;flex-direction:column;gap:12px}
+dialog::backdrop{background:rgb(60 8 18 / .82)}
+dialog img{flex:1;min-height:0;width:100%;object-fit:contain}
+.leiste{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+[hidden]{display:none!important}
+.flocke{position:absolute;top:-2%;width:.55%;aspect-ratio:1;border-radius:50%;background:#fff;pointer-events:none;animation:fall linear infinite}
+@keyframes fall{to{transform:translate(4vw,var(--tiefe))}}
+@media(prefers-reduced-motion:reduce){.flocke{display:none}.baum{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Unser Weihnachtswald</h1>
+  <p id="text">Hier wächst der Weihnachtswald der 6. Klasse. Jeder gestrichelte Platz wartet noch auf einen selbst gezeichneten Baum.</p>
+</header>
+<main><div class="wald" id="wald"></div></main>
+<footer id="fuss" hidden>
+  <p>Gezeichnet im Unterricht mit Object Draw, aus Dreiecken, Rechtecken, Ellipsen und Linien.</p>
+  <button class="knopf" id="png" type="button">Ganzen Wald als Bild speichern</button>
+</footer>
+<dialog id="gross" aria-label="Weihnachtsbaum in groß">
+  <img id="grossbild" alt="">
+  <div class="leiste">
+    <button class="knopf hell" id="vor" type="button">Voriger</button>
+    <button class="knopf hell" id="nach" type="button">Nächster</button>
+    <button class="knopf" id="zu" type="button">Schließen</button>
+  </div>
+</dialog>
+<script>
+/* Hier stehen die Bäume der Klasse. Diese Datei kommt aus der Werkstatt (werkstatt.html). */
+window.BAEUME = [];
+</script>
+<script>
+/* Stellt die Bäume zu einem Winterwald zusammen. Wird von der Webseite und der Werkstatt benutzt.
+   Ein Baum: { bild: Daten-URL, b: Breite, h: Höhe, g: Größe (1 = normal) } */
+(function () {
+  const zufall = (n) => { const x = Math.sin(n * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x); };
+
+  function plan(baeume, schmal) {
+    const n = baeume.length, W = schmal ? 640 : 1600, himmel = schmal ? 190 : 260;
+    const spalten = schmal ? (n < 3 ? Math.max(n, 1) : 3) : Math.max(3, Math.min(8, Math.ceil(Math.sqrt(n * 2))));
+    const reihen = Math.ceil(n / spalten);
+    const plaetze = [], boden = [];
+    let y = himmel + (n ? 0 : 160), i = 0;
+    for (let z = 0; z < reihen; z++) {
+      const anzahl = Math.floor(n / reihen) + (z < n % reihen ? 1 : 0);
+      const feld = W * 0.95 / Math.max(anzahl, 1);
+      const hoch = Math.min(feld * 1.4, schmal ? 330 : 430);
+      y += z === 0 ? hoch * 0.55 : hoch * 0.84;
+      boden.push(y);
+      for (let s = 0; s < anzahl; s++, i++) {
+        const t = baeume[i], g = t.g || 1;
+        const f = Math.min(feld * 1.04 / t.b, hoch / t.h) * g;
+        const w = t.b * f, h = t.h * f;
+        const versatz = anzahl > 1 ? (z % 2 ? 0.1 : -0.1) * feld * 0.5 : 0;
+        const x = W * 0.025 + feld * (s + 0.5) + versatz + (zufall(i) - 0.5) * feld * 0.08;
+        const fuss = y + (zufall(i + 50) - 0.5) * hoch * 0.07;
+        plaetze.push({ i, x: Math.max(4, Math.min(W - w - 4, x - w / 2)), y: fuss - h, w, h, fuss });
+      }
+    }
+    plaetze.sort((a, b) => a.fuss - b.fuss);
+    return { W, H: Math.round(y + (schmal ? 50 : 80)), himmel, boden, plaetze };
+  }
+
+  function huegel(W, H, y, hub, phase, farbe) {
+    let d = `M0 ${H}L0 ${y}`;
+    const teile = 4, s = W / teile;
+    for (let k = 0; k < teile; k++) {
+      const hoch = (k % 2 ? 1 : -1) * hub * (0.6 + 0.8 * zufall(k + phase));
+      d += `Q${s * (k + 0.5)} ${y + hoch} ${s * (k + 1)} ${y}`;
+    }
+    return `<path d="${d}L${W} ${H}Z" fill="${farbe}"/>`;
+  }
+
+  function landschaft(p) {
+    const { W, H, himmel, boden, plaetze } = p, m = W / 1600, k = W < 1000 ? 0.62 : 1;
+    let s = `<rect width="${W}" height="${H}" fill="#b01e2e"/>`;
+    // Stern
+    const sx = W * 0.82, sy = himmel * 0.4, R = 54 * k;
+    const stern = Array.from({ length: 16 }, (_, i) => {
+      const w = i * Math.PI / 8, l = i % 2 ? R * 0.22 : i % 4 ? R * 0.55 : R;
+      return `${(sx + l * Math.sin(w)).toFixed(1)},${(sy - l * Math.cos(w)).toFixed(1)}`;
+    }).join(' ');
+    s += `<circle cx="${sx}" cy="${sy}" r="${R * 1.7}" fill="#c22f3b"/><polygon points="${stern}" fill="#ffd45c"/>`;
+    // ferner Wald
+    s += huegel(W, H, himmel * 0.74, 34 * k, 3, '#8f1626');
+    for (let i = 0; i < 46; i++) {
+      const x = i / 45 * W, h = (34 + 40 * zufall(i + 7)) * k, y = himmel * 0.84 + 12 * k * zufall(i + 90);
+      s += `<path d="M${x} ${y - h}L${x + h * .3} ${y}H${x - h * .3}Z" fill="#74101f"/>`;
+    }
+    s += huegel(W, H, himmel * 0.86, 22 * k, 9, '#f4f8fb');
+    boden.forEach((y, z) => {
+      if (z) s += huegel(W, H, y - (y - boden[z - 1]) * 0.55, 20 * k, z * 5, z % 2 ? '#e3edf4' : '#f4f8fb');
+    });
+    plaetze.forEach((t) => {
+      s += `<ellipse cx="${(t.x + t.w * .56).toFixed(1)}" cy="${t.fuss.toFixed(1)}" rx="${(t.w * .46).toFixed(1)}" ry="${(t.w * .055).toFixed(1)}" fill="#bccfdd"/>`;
+    });
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${s}</svg>`;
+  }
+  const url = (svg) => 'data:image/svg+xml,' + encodeURIComponent(svg);
+
+  function zeige(ziel, baeume, beiKlick) {
+    const p = plan(baeume, ziel.clientWidth < 640);
+    ziel.replaceChildren();
+    ziel.style.aspectRatio = p.W + ' / ' + p.H;
+    ziel.style.backgroundImage = `url("${url(landschaft(p))}")`;
+    for (const t of p.plaetze) {
+      const el = document.createElement('button'), img = document.createElement('img');
+      el.type = 'button';
+      el.className = 'baum';
+      el.style.cssText = `left:${t.x / p.W * 100}%;top:${t.y / p.H * 100}%;width:${t.w / p.W * 100}%;height:${t.h / p.H * 100}%`;
+      img.src = baeume[t.i].bild;
+      img.alt = `Weihnachtsbaum ${t.i + 1}, groß ansehen`;
+      el.append(img);
+      el.onclick = () => beiKlick && beiKlick(t.i);
+      ziel.append(el);
+    }
+  }
+
+  const lade = (src) => new Promise((ok, fehler) => {
+    const b = new Image(); b.onload = () => ok(b); b.onerror = fehler; b.src = src;
+  });
+  async function alsPng(baeume, faktor = 2) {
+    const p = plan(baeume, false), c = document.createElement('canvas'), x = c.getContext('2d');
+    c.width = p.W * faktor; c.height = p.H * faktor;
+    x.scale(faktor, faktor);
+    x.drawImage(await lade(url(landschaft(p))), 0, 0, p.W, p.H);
+    for (const t of p.plaetze) x.drawImage(await lade(baeume[t.i].bild), t.x, t.y, t.w, t.h);
+    return new Promise((ok) => c.toBlob(ok, 'image/png'));
+  }
+  window.Wald = { zeige, alsPng };
+})();
+</script>
+<script>
+{
+  const $ = (id) => document.getElementById(id), B = window.BAEUME || [];
+  if (B.length) {
+    $('text').textContent = B.length === 1 ? 'Ein Weihnachtsbaum aus der 6. Klasse.' : `${B.length} Weihnachtsbäume, jeder selbst gezeichnet von der 6. Klasse. Tippe auf einen Baum, um ihn groß zu sehen.`;
+    $('fuss').hidden = false;
+  }
+  let nr = 0;
+  const gross = (i) => {
+    nr = (i + B.length) % B.length;
+    $('grossbild').src = B[nr].bild;
+    $('grossbild').alt = 'Weihnachtsbaum ' + (nr + 1);
+    if (!$('gross').open) $('gross').showModal();
+  };
+  $('vor').onclick = () => gross(nr - 1);
+  $('nach').onclick = () => gross(nr + 1);
+  $('zu').onclick = () => $('gross').close();
+  $('gross').onclick = (e) => { if (e.target === $('gross')) $('gross').close(); };
+  $('gross').onkeydown = (e) => { if (e.key === 'ArrowLeft') gross(nr - 1); if (e.key === 'ArrowRight') gross(nr + 1); };
+  // Solange noch keine Bäume da sind: gestrichelte Umrisse als Platzhalter
+  const umriss = (i) => {
+    const stufen = 2 + i % 3, breit = [150, 120, 180, 135][i % 4], h = 34 + stufen * 52;
+    let links = '', rechts = '';
+    for (let k = 0; k < stufen; k++) {
+      const w = breit / 2 * (1 - k * .2), y = h - 22 - k * 52, innen = k < stufen - 1 ? w * .45 : 0;
+      links = `L${100 - innen} ${y - 52}L${100 - w} ${y}` + links;
+      rechts += `L${100 + w} ${y}L${100 + innen} ${y - 52}`;
+    }
+    const d = `M100 ${h - 22 - stufen * 52}${links}L90 ${h - 22}V${h - 3}H110V${h - 22}${rechts}Z`;
+    const x = 100 - breit / 2 - 4, b = breit + 8, farbe = ['#1f7a45', '#b01e2e', '#1f7a45'][i % 3];
+    return { b, h, g: 1, bild: 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${b * 2}" height="${h * 2}" viewBox="${x} 0 ${b} ${h}"><path d="${d}" fill="#fff" fill-opacity=".85" stroke="${farbe}" stroke-width="3" stroke-dasharray="8 6" stroke-linejoin="round" stroke-linecap="round"/></svg>`) };
+  };
+  const platzhalter = Array.from({ length: innerWidth < 640 ? 12 : 24 }, (_, i) => umriss(i));
+  const zeichne = () => {
+    const w = $('wald');
+    Wald.zeige(w, B.length ? B : platzhalter, B.length ? gross : null);
+    if (!B.length) for (const b of w.querySelectorAll('.baum')) { b.disabled = true; b.firstChild.alt = ''; }
+    for (let i = 0; i < 22; i++) {
+      const f = document.createElement('i'), d = 14 + (i * 7) % 13;
+      f.className = 'flocke';
+      f.style.cssText = `left:${(i * 37) % 100}%;opacity:${.5 + (i % 5) / 10};--tiefe:${w.clientHeight * 1.05}px;animation-duration:${d}s;animation-delay:-${(i * 5) % d}s`;
+      w.append(f);
+    }
+  };
+  zeichne();
+  let breite = innerWidth;
+  addEventListener('resize', () => { if (innerWidth !== breite) { breite = innerWidth; zeichne(); } });
+  $('png').onclick = async () => {
+    $('png').disabled = true;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(await Wald.alsPng(B));
+    a.download = 'weihnachtswald.png';
+    a.click();
+    $('png').disabled = false;
+  };
+}
+</script>
+</body>
+</html>
